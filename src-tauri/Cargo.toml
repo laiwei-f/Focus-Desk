@@ -1,0 +1,19 @@
+[package]
+name = "focus-desk"
+version = "0.1.0"
+description = "Focus Desk - 番茄钟与待办清单桌面工具"
+authors = ["laiwei-f"]
+edition = "2021"
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

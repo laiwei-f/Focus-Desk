@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus Desk · 番茄钟与待办</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --surface: #f1f3f8;
+      --border: #e2e6ef;
+      --fg: #171a23;
+      --muted: #646c7d;
+      --primary: #e14b3e;
+      --primary-fg: #ffffff;
+      --secondary: #e8ecf4;
+      --secondary-fg: #262b38;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --accent: #2563eb;
+      --shadow: 0 2px 10px rgba(17, 24, 39, 0.05);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #111318;
+      --card: #1a1d24;
+      --surface: #222631;
+      --border: #2d3341;
+      --fg: #eef1f7;
+      --muted: #98a2b3;
+      --primary: #ef5b4e;
+      --primary-fg: #ffffff;
+      --secondary: #282d3a;
+      --secondary-fg: #e2e6f0;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #f87171;
+      --accent: #60a5fa;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--primary);
+      color: var(--primary-fg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: var(--shadow);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      margin: 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+      font-family: inherit;
+    }
+
+    .btn:hover {
+      background: var(--secondary);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-color: transparent;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary);
+      opacity: 0.92;
+    }
+
+    .btn-secondary {
+      background: var(--secondary);
+      color: var(--secondary-fg);
+      border-color: transparent;
+    }
+
+    .btn-secondary:hover {
+      opacity: 0.86;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Settings */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 12px 0;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .input,
+    .select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .input:focus,
+    .select:focus {
+      border-color: var(--primary);
+    }
+
+    .settings-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    /* Main Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 5fr 7fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Tabs */
+    .seg-control {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 8px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .seg-btn.active {
+      background: var(--card);
+      color: var(--fg);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Ring Timer */
+    .timer-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 16px 0 10px;
+    }
+
+    .ring-box {
+      position: relative;
+      width: 216px;
+      height: 216px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ring-svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .ring-transition {
+      transition: stroke-dashoffset 0.35s linear, stroke 0.25s ease;
+    }
+
+    .timer-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .mode-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: var(--secondary);
+      color: var(--secondary-fg);
+      margin-bottom: 6px;
+    }
+
+    .timer-digits {
+      font-size: 44px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+
+    .cycle-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .active-task-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      min-height: 42px;
+      margin: 12px 0 14px;
+    }
+
+    .active-task-info {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      font-size: 12px;
+    }
+
+    .active-task-title {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .timer-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn-main-action {
+      flex: 1;
+      max-width: 170px;
+      padding: 10px 16px;
+      font-size: 14px;
+    }
+
+    .shortcut-hint {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin: 12px 0 0;
+    }
+
+    kbd {
+      padding: 1px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+    }
+
+    /* Stats */
+    .stats-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .stats-title {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-box {
+      padding: 12px 8px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 22px;
+      font-weight: 700;
+      font-family: ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* To-Do Panel */
+    .todo-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .todo-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .todo-summary {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .filter-group {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .filter-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .filter-btn.active {
+      background: var(--card);
+      color: var(--fg);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .add-form {
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .add-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .add-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .add-meta-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .inline-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .inline-field .select,
+    .inline-field .input {
+      width: auto;
+      padding: 4px 8px;
+      font-size: 12px;
+      background: var(--card);
+    }
+
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 460px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .task-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      transition: border-color 0.15s ease;
+    }
+
+    .task-item.focused {
+      border-color: var(--primary);
+    }
+
+    .task-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .check-btn {
+      margin-top: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      border: 1.5px solid var(--border);
+      background: var(--card);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .check-btn.done {
+      background: var(--success);
+      border-color: var(--success);
+    }
+
+    .task-content {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .task-text {
+      margin: 0 0 5px;
+      font-size: 14px;
+      font-weight: 500;
+      word-break: break-word;
+      cursor: text;
+    }
+
+    .task-text.done {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .task-tags {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .pill {
+      padding: 1px 7px;
+      border-radius: 6px;
+      background: var(--secondary);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .pill-high { color: var(--error); }
+    .pill-medium { color: var(--warning); }
+    .pill-low { color: var(--muted); }
+    .pill-focus {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    .task-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .link-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+      padding: 2px 4px;
+      font-family: inherit;
+    }
+
+    .link-btn:hover {
+      color: var(--fg);
+    }
+
+    .link-btn.danger:hover {
+      color: var(--error);
+    }
+
+    .empty-state {
+      padding: 44px 16px;
+      text-align: center;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      color: var(--muted);
+    }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 50;
+      padding: 10px 14px;
+      border-radius: 11px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    @media (max-width: 820px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .settings-grid {
+        grid-template-columns: 1fr;
+      }
+      .add-row {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="13" r="8"></circle>
+            <path d="M12 9v4l2 2"></path>
+            <path d="M5 3 2 6"></path>
+            <path d="m22 6-3-3"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Focus Desk · 番茄钟与待办</h1>
+          <p id="today-date" class="brand-sub"></p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="theme-toggle" type="button" class="btn">深浅主题</button>
+        <button id="sound-toggle" type="button" class="btn">提示音开</button>
+        <button id="settings-toggle" type="button" class="btn">时长设置</button>
+      </div>
+    </header>
+
+    <!-- Collapsible Settings -->
+    <section id="settings-panel" class="card hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <strong style="font-size:14px;">计时器设置（分钟）</strong>
+        <button id="settings-close" type="button" class="link-btn">收起</button>
+      </div>
+      <div class="settings-grid">
+        <div>
+          <label class="field-label" for="cfg-focus">专注时长</label>
+          <input id="cfg-focus" type="number" min="1" max="120" class="input" />
+        </div>
+        <div>
+          <label class="field-label" for="cfg-short">短休时长</label>
+          <input id="cfg-short" type="number" min="1" max="60" class="input" />
+        </div>
+        <div>
+          <label class="field-label" for="cfg-long">长休时长</label>
+          <input id="cfg-long" type="number" min="1" max="90" class="input" />
+        </div>
+      </div>
+      <div class="settings-footer">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;">
+          <input id="cfg-autostart" type="checkbox" />
+          <span>阶段结束后自动切换并继续计时</span>
+        </label>
+        <div style="display:flex;gap:8px;">
+          <button id="settings-reset" type="button" class="btn">恢复默认 (25/5/15)</button>
+          <button id="settings-save" type="button" class="btn btn-primary">保存设置</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Workspace -->
+    <div class="workspace">
+      <!-- Left: Timer + Stats -->
+      <div class="left-col">
+        <section class="card">
+          <div class="seg-control">
+            <button data-mode="focus" type="button" class="seg-btn active">专注</button>
+            <button data-mode="short" type="button" class="seg-btn">短休</button>
+            <button data-mode="long" type="button" class="seg-btn">长休</button>
+          </div>
+
+          <div class="timer-wrap">
+            <div class="ring-box">
+              <svg class="ring-svg" viewBox="0 0 200 200">
+                <circle cx="100" cy="100" r="88" fill="none" stroke="var(--border)" stroke-width="8"></circle>
+                <circle id="progress-ring" class="ring-transition" cx="100" cy="100" r="88" fill="none" stroke="var(--primary)" stroke-width="8" stroke-linecap="round"></circle>
+              </svg>
+              <div class="timer-center">
+                <span id="mode-badge" class="mode-badge">专注 · 就绪</span>
+                <div id="timer-display" class="timer-digits">25:00</div>
+                <span id="cycle-label" class="cycle-label">第 1 / 4 轮</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="active-task-box">
+            <div class="active-task-info">
+              <span style="color:var(--muted);flex-shrink:0;">当前任务:</span>
+              <span id="active-task-title" class="active-task-title">未绑定任务（可在右侧点击“设为专注”）</span>
+            </div>
+            <button id="clear-active-task" type="button" class="link-btn hidden">解绑</button>
+          </div>
+
+          <div class="timer-controls">
+            <button id="reset-btn" type="button" class="btn btn-secondary">重置</button>
+            <button id="start-btn" type="button" class="btn btn-primary btn-main-action">开始专注</button>
+            <button id="skip-btn" type="button" class="btn btn-secondary">跳过</button>
+          </div>
+
+          <p class="shortcut-hint">
+            快捷键：<kbd>Space</kbd> 开始/暂停 · <kbd>R</kbd> 重置
+          </p>
+        </section>
+
+        <section class="card">
+          <div class="stats-header">
+            <h2 class="stats-title">今日专注统计</h2>
+            <button id="reset-stats-btn" type="button" class="link-btn">清零统计</button>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div id="stat-pomos" class="stat-val" style="color:var(--primary);">0</div>
+              <div class="stat-label">完成番茄</div>
+            </div>
+            <div class="stat-box">
+              <div id="stat-minutes" class="stat-val">0</div>
+              <div class="stat-label">专注分钟</div>
+            </div>
+            <div class="stat-box">
+              <div id="stat-tasks" class="stat-val" style="color:var(--success);">0</div>
+              <div class="stat-label">已完成任务</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right: To-Do List -->
+      <section class="card">
+        <div class="todo-header">
+          <div>
+            <h2 class="todo-title">待办清单</h2>
+            <p id="task-summary" class="todo-summary">0 个待办 · 0 个已完成</p>
+          </div>
+          <div class="filter-group">
+            <button data-filter="all" type="button" class="filter-btn active">全部</button>
+            <button data-filter="active" type="button" class="filter-btn">进行中</button>
+            <button data-filter="completed" type="button" class="filter-btn">已完成</button>
+          </div>
+        </div>
+
+        <form id="add-task-form" class="add-form">
+          <div class="add-row">
+            <input
+              id="new-task-input"
+              type="text"
+              maxlength="120"
+              placeholder="输入一个要专注的任务，按 Enter 添加..."
+              class="input"
+              style="background:var(--card);flex:1;"
+            />
+            <button type="submit" class="btn btn-primary" style="padding:8px 16px;">+ 添加任务</button>
+          </div>
+          <div class="add-meta">
+            <div class="add-meta-left">
+              <label class="inline-field">
+                <span>优先级</span>
+                <select id="new-task-priority" class="select">
+                  <option value="high">高</option>
+                  <option value="medium" selected>中</option>
+                  <option value="low">低</option>
+                </select>
+              </label>
+              <label class="inline-field">
+                <span>预计番茄数</span>
+                <input id="new-task-est" type="number" min="1" max="12" value="1" class="input" style="width:60px;" />
+              </label>
+            </div>
+            <button id="clear-completed-btn" type="button" class="link-btn danger">清除已完成</button>
+          </div>
+        </form>
+
+        <div id="task-list" class="task-list"></div>
+
+        <div id="empty-state" class="empty-state hidden">
+          <div style="font-size:24px;margin-bottom:6px;">📝</div>
+          <div style="font-weight:600;color:var(--fg);margin-bottom:4px;">暂无符合条件的任务</div>
+          <div style="font-size:12px;">添加一个待办任务，并点击“设为专注”关联到番茄钟</div>
+        </div>
+      </section>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'focus_desk_tauri_state_v1';
+      const RING_RADIUS = 88;
+      const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+      function getTodayKey() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+      const defaultState = {
+        theme: prefersDark ? 'dark' : 'light',
+        settings: {
+          focus: 25,
+          short: 5,
+          long: 15,
+          autoStart: false,
+          sound: true
+        },
+        mode: 'focus',
+        cycle: 1,
+        filter: 'all',
+        activeTaskId: null,
+        stats: {
+          date: getTodayKey(),
+          pomos: 0,
+          minutes: 0
+        },
+        tasks: [
+          {
+            id: 'demo-1',
+            title: '规划今天最重要的 3 件事',
+            priority: 'high',
+            estPomos: 1,
+            donePomos: 0,
+            completed: false,
+            createdAt: Date.now() - 3000
+          },
+          {
+            id: 'demo-2',
+            title: '开启一个 25 分钟深度专注时段',
+            priority: 'medium',
+            estPomos: 2,
+            donePomos: 0,
+            completed: false,
+            createdAt: Date.now() - 2000
+          }
+        ]
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return structuredClone(defaultState);
+          const parsed = JSON.parse(raw);
+          const merged = {
+            ...structuredClone(defaultState),
+            ...parsed,
+            settings: { ...defaultState.settings, ...(parsed.settings || {}) },
+            stats: { ...defaultState.stats, ...(parsed.stats || {}) },
+            tasks: Array.isArray(parsed.tasks) ? parsed.tasks : defaultState.tasks
+          };
+          if (merged.stats.date !== getTodayKey()) {
+            merged.stats = { date: getTodayKey(), pomos: 0, minutes: 0 };
+          }
+          return merged;
+        } catch {
+          return structuredClone(defaultState);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {
+          // Ignore storage error
+        }
+      }
+
+      let state = loadState();
+      let remainingSeconds = state.settings[state.mode] * 60;
+      let totalSeconds = remainingSeconds;
+      let isRunning = false;
+      let endTimeMs = null;
+      let timerHandle = null;
+      let editingTaskId = null;
+
+      const el = {
+        todayDate: document.getElementById('today-date'),
+        themeToggle: document.getElementById('theme-toggle'),
+        soundToggle: document.getElementById('sound-toggle'),
+        settingsToggle: document.getElementById('settings-toggle'),
+        settingsPanel: document.getElementById('settings-panel'),
+        settingsClose: document.getElementById('settings-close'),
+        settingsSave: document.getElementById('settings-save'),
+        settingsReset: document.getElementById('settings-reset'),
+        cfgFocus: document.getElementById('cfg-focus'),
+        cfgShort: document.getElementById('cfg-short'),
+        cfgLong: document.getElementById('cfg-long'),
+        cfgAutoStart: document.getElementById('cfg-autostart'),
+        modeBtns: document.querySelectorAll('.seg-btn'),
+        progressRing: document.getElementById('progress-ring'),
+        modeBadge: document.getElementById('mode-badge'),
+        timerDisplay: document.getElementById('timer-display'),
+        cycleLabel: document.getElementById('cycle-label'),
+        activeTaskTitle: document.getElementById('active-task-title'),
+        clearActiveTask: document.getElementById('clear-active-task'),
+        startBtn: document.getElementById('start-btn'),
+        resetBtn: document.getElementById('reset-btn'),
+        skipBtn: document.getElementById('skip-btn'),
+        statPomos: document.getElementById('stat-pomos'),
+        statMinutes: document.getElementById('stat-minutes'),
+        statTasks: document.getElementById('stat-tasks'),
+        resetStatsBtn: document.getElementById('reset-stats-btn'),
+        taskSummary: document.getElementById('task-summary'),
+        filterBtns: document.querySelectorAll('.filter-btn'),
+        addTaskForm: document.getElementById('add-task-form'),
+        newTaskInput: document.getElementById('new-task-input'),
+        newTaskPriority: document.getElementById('new-task-priority'),
+        newTaskEst: document.getElementById('new-task-est'),
+        clearCompletedBtn: document.getElementById('clear-completed-btn'),
+        taskList: document.getElementById('task-list'),
+        emptyState: document.getElementById('empty-state'),
+        toast: document.getElementById('toast')
+      };
+
+      el.progressRing.style.strokeDasharray = `${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`;
+
+      function applyTheme() {
+        document.documentElement.setAttribute('data-theme', state.theme);
+        el.themeToggle.textContent = state.theme === 'dark' ? '☀️ 浅色模式' : '🌙 深色模式';
+      }
+
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.remove('hidden');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          el.toast.classList.add('hidden');
+        }, 2800);
+      }
+
+      function playChime() {
+        if (!state.settings.sound) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const notes = [523.25, 659.25, 783.99];
+          notes.forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            const start = ctx.currentTime + i * 0.14;
+            gain.gain.setValueAtTime(0.001, start);
+            gain.gain.exponentialRampToValueAtTime(0.14, start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.46);
+          });
+        } catch {
+          // Ignore audio context restriction
+        }
+      }
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      }
+
+      function getModeMeta(mode) {
+        if (mode === 'focus') return { label: '专注中', ringColor: 'var(--primary)', startText: '开始专注' };
+        if (mode === 'short') return { label: '短休中', ringColor: 'var(--success)', startText: '开始短休' };
+        return { label: '长休中', ringColor: 'var(--accent)', startText: '开始长休' };
+      }
+
+      function renderHeaderDate() {
+        const now = new Date();
+        const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+        el.todayDate.textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 · ${weekdays[now.getDay()]}`;
+      }
+
+      function renderSoundButton() {
+        el.soundToggle.textContent = state.settings.sound ? '🔔 提示音开' : '🔕 已静音';
+      }
+
+      function renderSettingsInputs() {
+        el.cfgFocus.value = state.settings.focus;
+        el.cfgShort.value = state.settings.short;
+        el.cfgLong.value = state.settings.long;
+        el.cfgAutoStart.checked = state.settings.autoStart;
+      }
+
+      function renderTimer() {
+        const meta = getModeMeta(state.mode);
+        el.timerDisplay.textContent = formatTime(remainingSeconds);
+        el.modeBadge.textContent = isRunning ? meta.label : `${meta.label.replace('中', '')} · 就绪`;
+        el.cycleLabel.textContent = `第 ${state.cycle} / 4 轮`;
+        el.startBtn.textContent = isRunning ? '暂停' : meta.startText;
+
+        const progress = totalSeconds > 0 ? (totalSeconds - remainingSeconds) / totalSeconds : 0;
+        const offset = RING_CIRCUMFERENCE * (1 - Math.min(1, Math.max(0, progress)));
+        el.progressRing.style.strokeDashoffset = offset;
+        el.progressRing.style.stroke = meta.ringColor;
+
+        el.modeBtns.forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.mode === state.mode);
+        });
+
+        const activeTask = state.tasks.find(t => t.id === state.activeTaskId);
+        if (activeTask) {
+          el.activeTaskTitle.textContent = activeTask.title;
+          el.clearActiveTask.classList.remove('hidden');
+        } else {
+          state.activeTaskId = null;
+          el.activeTaskTitle.textContent = '未绑定任务（可在右侧点击“设为专注”）';
+          el.clearActiveTask.classList.add('hidden');
+        }
+
+        document.title = `${formatTime(remainingSeconds)} · ${meta.label} - Focus Desk`;
+      }
+
+      function renderStats() {
+        el.statPomos.textContent = state.stats.pomos;
+        el.statMinutes.textContent = state.stats.minutes;
+        el.statTasks.textContent = state.tasks.filter(t => t.completed).length;
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function priorityBadge(priority) {
+        if (priority === 'high') return '<span class="pill pill-high">高</span>';
+        if (priority === 'low') return '<span class="pill pill-low">低</span>';
+        return '<span class="pill pill-medium">中</span>';
+      }
+
+      function renderTasks() {
+        const activeCount = state.tasks.filter(t => !t.completed).length;
+        const completedCount = state.tasks.length - activeCount;
+        el.taskSummary.textContent = `${activeCount} 个待办 · ${completedCount} 个已完成`;
+
+        el.filterBtns.forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.filter === state.filter);
+        });
+
+        const priorityWeight = { high: 0, medium: 1, low: 2 };
+        const filtered = state.tasks
+          .filter(t => {
+            if (state.filter === 'active') return !t.completed;
+            if (state.filter === 'completed') return t.completed;
+            return true;
+          })
+          .sort((a, b) => {
+            if (a.completed !== b.completed) return a.completed ? 1 : -1;
+            const pw = priorityWeight[a.priority] - priorityWeight[b.priority];
+            if (pw !== 0) return pw;
+            return b.createdAt - a.createdAt;
+          });
+
+        if (filtered.length === 0) {
+          el.taskList.innerHTML = '';
+          el.emptyState.classList.remove('hidden');
+          return;
+        }
+        el.emptyState.classList.add('hidden');
+
+        el.taskList.innerHTML = filtered.map(task => {
+          const isFocused = state.activeTaskId === task.id;
+          const isEditing = editingTaskId === task.id;
+          return `
+            <div data-id="${task.id}" class="task-item ${isFocused ? 'focused' : ''}">
+              <div class="task-left">
+                <button type="button" data-action="toggle" aria-label="切换完成状态" class="check-btn ${task.completed ? 'done' : ''}">
+                  ${task.completed ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>' : ''}
+                </button>
+                <div class="task-content">
+                  ${isEditing
+                    ? `<input data-action="edit-input" type="text" maxlength="120" value="${escapeHtml(task.title)}" class="input" style="background:var(--card);padding:4px 8px;margin-bottom:4px;" />`
+                    : `<p data-action="start-edit" title="点击编辑" class="task-text ${task.completed ? 'done' : ''}">${escapeHtml(task.title)}</p>`
+                  }
+                  <div class="task-tags">
+                    ${priorityBadge(task.priority)}
+                    <span style="font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums;">🍅 ${task.donePomos} / ${task.estPomos}</span>
+                    ${isFocused ? '<span class="pill pill-focus">当前专注</span>' : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="task-actions">
+                ${!task.completed ? `<button type="button" data-action="focus" class="btn ${isFocused ? 'btn-primary' : ''}" style="padding:5px 10px;">${isFocused ? '专注中' : '设为专注'}</button>` : ''}
+                <button type="button" data-action="delete" title="删除" class="link-btn danger">删除</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        if (editingTaskId) {
+          const input = el.taskList.querySelector('input[data-action="edit-input"]');
+          if (input) {
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+          }
+        }
+      }
+
+      function pauseTimer() {
+        if (!isRunning) return;
+        isRunning = false;
+        clearInterval(timerHandle);
+        timerHandle = null;
+        endTimeMs = null;
+        renderTimer();
+      }
+
+      function switchMode(newMode, autoRun = false) {
+        pauseTimer();
+        state.mode = newMode;
+        totalSeconds = state.settings[newMode] * 60;
+        remainingSeconds = totalSeconds;
+        saveState();
+        renderTimer();
+        if (autoRun) startTimer();
+      }
+
+      function handlePhaseComplete(skipped = false) {
+        pauseTimer();
+        if (!skipped) playChime();
+
+        if (state.mode === 'focus') {
+          if (!skipped) {
+            state.stats.pomos += 1;
+            state.stats.minutes += state.settings.focus;
+            if (state.activeTaskId) {
+              const t = state.tasks.find(item => item.id === state.activeTaskId);
+              if (t) t.donePomos += 1;
+            }
+            showToast('🎉 完成一个番茄钟！休息一下吧');
+          }
+          const nextMode = state.cycle >= 4 ? 'long' : 'short';
+          state.cycle = state.cycle >= 4 ? 1 : state.cycle + 1;
+          saveState();
+          renderStats();
+          renderTasks();
+          switchMode(nextMode, !skipped && state.settings.autoStart);
+        } else {
+          if (!skipped) showToast('⏰ 休息结束，准备进入下一轮专注');
+          saveState();
+          switchMode('focus', !skipped && state.settings.autoStart);
+        }
+      }
+
+      function startTimer() {
+        if (isRunning) return;
+        if (remainingSeconds <= 0) remainingSeconds = totalSeconds;
+        isRunning = true;
+        endTimeMs = Date.now() + remainingSeconds * 1000;
+        renderTimer();
+
+        timerHandle = setInterval(() => {
+          const diff = Math.ceil((endTimeMs - Date.now()) / 1000);
+          if (diff <= 0) {
+            remainingSeconds = 0;
+            renderTimer();
+            handlePhaseComplete(false);
+          } else if (diff !== remainingSeconds) {
+            remainingSeconds = diff;
+            renderTimer();
+          }
+        }, 250);
+      }
+
+      function resetTimer() {
+        pauseTimer();
+        totalSeconds = state.settings[state.mode] * 60;
+        remainingSeconds = totalSeconds;
+        renderTimer();
+      }
+
+      // Events
+      el.themeToggle.addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState();
+        applyTheme();
+      });
+
+      el.soundToggle.addEventListener('click', () => {
+        state.settings.sound = !state.settings.sound;
+        saveState();
+        renderSoundButton();
+        if (state.settings.sound) playChime();
+      });
+
+      el.settingsToggle.addEventListener('click', () => {
+        renderSettingsInputs();
+        el.settingsPanel.classList.toggle('hidden');
+      });
+
+      el.settingsClose.addEventListener('click', () => {
+        el.settingsPanel.classList.add('hidden');
+      });
+
+      el.settingsSave.addEventListener('click', () => {
+        const f = Math.min(120, Math.max(1, parseInt(el.cfgFocus.value, 10) || 25));
+        const s = Math.min(60, Math.max(1, parseInt(el.cfgShort.value, 10) || 5));
+        const l = Math.min(90, Math.max(1, parseInt(el.cfgLong.value, 10) || 15));
+        state.settings.focus = f;
+        state.settings.short = s;
+        state.settings.long = l;
+        state.settings.autoStart = el.cfgAutoStart.checked;
+        saveState();
+        if (!isRunning) {
+          totalSeconds = state.settings[state.mode] * 60;
+          remainingSeconds = totalSeconds;
+        }
+        renderSettingsInputs();
+        renderTimer();
+        el.settingsPanel.classList.add('hidden');
+        showToast('计时设置已更新');
+      });
+
+      el.settingsReset.addEventListener('click', () => {
+        state.settings.focus = 25;
+        state.settings.short = 5;
+        state.settings.long = 15;
+        state.settings.autoStart = false;
+        saveState();
+        renderSettingsInputs();
+        if (!isRunning) {
+          totalSeconds = state.settings[state.mode] * 60;
+          remainingSeconds = totalSeconds;
+          renderTimer();
+        }
+        showToast('已恢复默认时长');
+      });
+
+      el.modeBtns.forEach(btn => {
+        btn.addEventListener('click', () => switchMode(btn.dataset.mode, false));
+      });
+
+      el.startBtn.addEventListener('click', () => {
+        if (isRunning) pauseTimer();
+        else startTimer();
+      });
+
+      el.resetBtn.addEventListener('click', resetTimer);
+      el.skipBtn.addEventListener('click', () => handlePhaseComplete(true));
+
+      el.clearActiveTask.addEventListener('click', () => {
+        state.activeTaskId = null;
+        saveState();
+        renderTimer();
+        renderTasks();
+      });
+
+      el.resetStatsBtn.addEventListener('click', () => {
+        state.stats = { date: getTodayKey(), pomos: 0, minutes: 0 };
+        saveState();
+        renderStats();
+        showToast('今日统计已清零');
+      });
+
+      el.filterBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.filter = btn.dataset.filter;
+          saveState();
+          renderTasks();
+        });
+      });
+
+      el.addTaskForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const title = el.newTaskInput.value.trim();
+        if (!title) return;
+        const est = Math.min(12, Math.max(1, parseInt(el.newTaskEst.value, 10) || 1));
+        const newTask = {
+          id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          title,
+          priority: el.newTaskPriority.value,
+          estPomos: est,
+          donePomos: 0,
+          completed: false,
+          createdAt: Date.now()
+        };
+        state.tasks.unshift(newTask);
+        if (!state.activeTaskId) state.activeTaskId = newTask.id;
+        el.newTaskInput.value = '';
+        el.newTaskEst.value = '1';
+        saveState();
+        renderTimer();
+        renderTasks();
+        renderStats();
+      });
+
+      el.clearCompletedBtn.addEventListener('click', () => {
+        const before = state.tasks.length;
+        state.tasks = state.tasks.filter(t => !t.completed);
+        if (state.tasks.length === before) return;
+        saveState();
+        renderTasks();
+        renderStats();
+        showToast('已清除已完成任务');
+      });
+
+      el.taskList.addEventListener('click', e => {
+        const item = e.target.closest('.task-item');
+        if (!item) return;
+        const id = item.dataset.id;
+        const actionEl = e.target.closest('[data-action]');
+        if (!actionEl) return;
+        const action = actionEl.dataset.action;
+        const task = state.tasks.find(t => t.id === id);
+        if (!task) return;
+
+        if (action === 'toggle') {
+          task.completed = !task.completed;
+          if (task.completed && state.activeTaskId === id) state.activeTaskId = null;
+          saveState();
+          renderTimer();
+          renderTasks();
+          renderStats();
+        } else if (action === 'focus') {
+          state.activeTaskId = state.activeTaskId === id ? null : id;
+          saveState();
+          renderTimer();
+          renderTasks();
+        } else if (action === 'delete') {
+          state.tasks = state.tasks.filter(t => t.id !== id);
+          if (state.activeTaskId === id) state.activeTaskId = null;
+          saveState();
+          renderTimer();
+          renderTasks();
+          renderStats();
+        } else if (action === 'start-edit') {
+          editingTaskId = id;
+          renderTasks();
+        }
+      });
+
+      function commitTaskEdit(input) {
+        const item = input.closest('.task-item');
+        if (!item) return;
+        const task = state.tasks.find(t => t.id === item.dataset.id);
+        const nextTitle = input.value.trim();
+        if (task && nextTitle) {
+          task.title = nextTitle;
+          saveState();
+        }
+        editingTaskId = null;
+        renderTimer();
+        renderTasks();
+      }
+
+      el.taskList.addEventListener('keydown', e => {
+        if (e.target.matches('input[data-action="edit-input"]')) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commitTaskEdit(e.target);
+          } else if (e.key === 'Escape') {
+            editingTaskId = null;
+            renderTasks();
+          }
+        }
+      });
+
+      el.taskList.addEventListener('focusout', e => {
+        if (e.target.matches('input[data-action="edit-input"]')) {
+          commitTaskEdit(e.target);
+        }
+      });
+
+      document.addEventListener('keydown', e => {
+        const tag = document.activeElement?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (isRunning) pauseTimer();
+          else startTimer();
+        } else if (e.key === 'r' || e.key === 'R') {
+          resetTimer();
+        }
+      });
+
+      applyTheme();
+      renderHeaderDate();
+      renderSoundButton();
+      renderSettingsInputs();
+      renderTimer();
+      renderStats();
+      renderTasks();
+    })();
+  </script>
+</body>
+</html>
