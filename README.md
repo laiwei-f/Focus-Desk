@@ -1,6 +1,7 @@
 # Focus Desk (Tauri v2 绿色版)
 
 基于 **Tauri v2（纯 Rust + WebView2）** 构建的番茄钟与待办清单桌面应用，无需 Node.js，编译产物为单个绿色免安装 `Focus-Desk.exe`。
+<img width="2080" height="1540" alt="image" src="https://github.com/user-attachments/assets/3e8f8b5d-4a28-427d-b31d-ea46f84cb71a" />
 
 ## 云端编译绿色 `.exe` 步骤
 
